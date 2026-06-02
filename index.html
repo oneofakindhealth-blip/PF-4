@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="ja" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>株式会社〇〇工務店 | 現場の真実を、直接あなたへ。</title>
+    
+    <!-- Google Fonts: Noto Serif JP (明朝), Noto Sans JP (ゴシック), Playfair Display (装飾英字) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Serif+JP:wght@400;600;900&family=Playfair+Display:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS (CDN) -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Three.js (CDN) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        paper: {
+                            DEFAULT: '#F4F2EC', // 古紙のような温かみのあるオフホワイト
+                            dark: '#E8E5DC'
+                        },
+                        ink: {
+                            DEFAULT: '#1A1A18', // 墨のような柔らかい黒
+                            light: '#4A4A48'
+                        },
+                        vermilion: {
+                            DEFAULT: '#D8382B', // 印象的な朱色（ハンコや朱肉を連想）
+                            hover: '#BF2D21'
+                        }
+                    },
+                    fontFamily: {
+                        serif: ['"Noto Serif JP"', 'serif'],
+                        sans: ['"Noto Sans JP"', 'sans-serif'],
+                        display: ['"Playfair Display"', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Base Reset */
+        body {
+            background-color: #F4F2EC;
+            color: #1A1A18;
+            overflow-x: hidden;
+            font-feature-settings: "palt"; /* 文字詰め */
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* 雑誌のような紙のテクスチャ（CSS ノイズ） */
+        .bg-paper-texture {
+            position: relative;
+        }
+        .bg-paper-texture::before {
+            content: "";
+            position: fixed;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            opacity: 0.06;
+            mix-blend-mode: multiply;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+        /* Collage Utilities */
+        .mix-blend-multiply { mix-blend-mode: multiply; }
+        
+        .collage-img {
+            transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1), filter 0.6s ease;
+        }
+        .collage-img:hover {
+            transform: scale(1.02) rotate(-1deg);
+            z-index: 10;
+        }
+
+        /* Monochrome with high contrast */
+        .img-mono {
+            filter: grayscale(100%) contrast(1.2) sepia(10%);
+        }
+
+        /* Text Reveal Animation */
+        .reveal-overflow {
+            overflow: hidden;
+            display: inline-block;
+            vertical-align: bottom;
+        }
+        .reveal-text {
+            display: inline-block;
+            transform: translateY(110%);
+            transition: transform 1.2s cubic-bezier(0.77, 0, 0.175, 1);
+        }
+        .is-visible .reveal-text {
+            transform: translateY(0);
+        }
+
+        /* Fade Up */
+        .fade-up {
+            opacity: 0;
+            transform: translateY(40px);
+            transition: opacity 1s ease, transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .fade-up.is-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Three.js Container */
+        #webgl-container {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100vh;
+            z-index: 0;
+            pointer-events: none;
+        }
+        
+        /* 縦書きユーティリティ */
+        .vertical-text {
+            writing-mode: vertical-rl;
+            text-orientation: upright;
+        }
+    </style>
+</head>
+<body class="bg-paper-texture font-sans selection:bg-vermilion selection:text-white relative">
+
+    <div id="webgl-container"></div>
+
+    <header class="fixed w-full top-0 z-50 px-6 py-6 transition-all duration-300">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <div class="text-2xl font-display font-bold tracking-widest text-ink">
+                Koumuten.
+            </div>
+            <div class="hidden md:flex items-center space-x-10 text-sm font-bold tracking-widest">
+                <a href="#philosophy" class="text-ink hover:text-vermilion transition-colors">Philosophy</a>
+                <a href="#reasons" class="text-ink hover:text-vermilion transition-colors">Reasons</a>
+                <a href="#works" class="text-ink hover:text-vermilion transition-colors">Works</a>
+                <a href="#contact" class="border-b-2 border-ink pb-1 hover:border-vermilion hover:text-vermilion transition-all">
+                    ご相談・見積り
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <section class="relative min-h-[100vh] pt-32 pb-20 overflow-hidden z-10 flex flex-col justify-center">
+        <div class="max-w-7xl mx-auto px-6 w-full relative">
+            
+            <!-- Large Typography -->
+            <div class="relative z-20 md:w-2/3 mix-blend-multiply">
+                <p class="font-display text-vermilion italic text-2xl md:text-4xl mb-4 fade-up">Direct to you.</p>
+                <h1 class="font-serif text-5xl md:text-7xl lg:text-[6rem] font-black leading-[1.1] tracking-tight mb-8">
+                    <span class="reveal-overflow"><span class="reveal-text">現場の真実を、</span></span><br>
+                    <span class="reveal-overflow" style="transition-delay: 0.1s;"><span class="reveal-text">直接あなたへ。</span></span>
+                </h1>
+                <p class="font-serif text-ink-light text-lg md:text-xl leading-loose max-w-xl fade-up" style="transition-delay: 0.4s;">
+                    ハウスメーカーというフィルターを外す。<br>
+                    営業マンの言葉ではなく、職人の手仕事で応える。<br>
+                    それが、私たちが選んだ直請けの道です。
+                </p>
+                
+                <div class="mt-12 fade-up" style="transition-delay: 0.6s;">
+                    <a href="#contact" class="inline-flex items-center justify-center bg-ink text-paper font-bold px-10 py-5 rounded-none hover:bg-vermilion transition-colors duration-300">
+                        職人に直接相談する
+                    </a>
+                </div>
+            </div>
+
+            <!-- Collage Images -->
+            <div class="absolute top-0 right-0 w-full h-full pointer-events-none md:pointer-events-auto z-10 opacity-40 md:opacity-100">
+                <!-- Image 1: Background texture/blueprint -->
+                <img src="https://images.unsplash.com/photo-1503387762-592deb58ef4e?auto=format&fit=crop&w=600&q=80" 
+                     class="collage-img img-mono absolute top-[10%] right-[10%] w-[40%] md:w-[30%] object-cover shadow-2xl mix-blend-multiply fade-up" 
+                     style="transition-delay: 0.8s;" alt="設計図">
+                
+                <!-- Image 2: Craftsman hands -->
+                <img src="https://images.unsplash.com/photo-1581092160562-40aa08e78837?auto=format&fit=crop&w=600&q=80" 
+                     class="collage-img absolute top-[40%] right-[5%] w-[50%] md:w-[35%] object-cover shadow-2xl border-4 border-paper fade-up" 
+                     style="transition-delay: 1.0s; z-index: 2;" alt="職人の手">
+                
+                <!-- Image 3: Abstract wood/material (Vermilion tinted via CSS) -->
+                <div class="absolute top-[60%] right-[35%] w-[30%] md:w-[20%] aspect-square bg-vermilion mix-blend-multiply fade-up" style="transition-delay: 1.2s; z-index: 1;"></div>
+                <img src="https://images.unsplash.com/photo-1600607688969-a5bfcd64bd40?auto=format&fit=crop&w=400&q=80" 
+                     class="collage-img img-mono absolute top-[62%] right-[33%] w-[30%] md:w-[20%] aspect-square object-cover opacity-80 fade-up" 
+                     style="transition-delay: 1.3s; z-index: 3;" alt="木材">
+            </div>
+            
+        </div>
+    </section>
+
+    <section id="philosophy" class="py-32 relative z-10 border-t border-ink/10">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-16 items-center">
+                <!-- Left: Text content -->
+                <div class="order-2 md:order-1">
+                    <span class="font-display text-vermilion italic text-xl mb-4 block fade-up">The Reality</span>
+                    <h2 class="font-serif text-3xl md:text-5xl font-black mb-8 leading-tight fade-up">
+                        立派なカタログの裏で、<br>誰が家を直しているか。
+                    </h2>
+                    <div class="space-y-6 font-sans text-ink-light leading-relaxed fade-up">
+                        <p>
+                            大手リフォーム会社にお願いした。立派な服を着た担当者が来て、綺麗な見積もりを出してくれた。でも、実際に作業に来たのは、見ず知らずの下請け業者だった。
+                        </p>
+                        <p>
+                            「言ったことが現場に伝わっていない」「質問しても担当者に確認しますとしか言われない」。そんなモヤモヤを抱えたことはありませんか？
+                        </p>
+                        <p class="font-bold text-ink">
+                            高い中間マージンを払い、伝言ゲームのようなやり取りをする。その構造に、私たち職人自身もずっと違和感を感じていました。
+                        </p>
+                    </div>
+                </div>
+                <!-- Right: Collage Graphic -->
+                <div class="order-1 md:order-2 relative h-[400px] md:h-[600px] fade-up">
+                    <div class="absolute inset-0 bg-paper-dark -rotate-3 transform origin-bottom-left"></div>
+                    <img src="https://images.unsplash.com/photo-1541888081622-19c43e77f0a8?auto=format&fit=crop&w=800&q=80" 
+                         class="absolute inset-0 w-full h-full object-cover img-mono mix-blend-multiply" alt="現場の風景">
+                    <!-- Red accent circle -->
+                    <div class="absolute -top-10 -right-10 w-32 h-32 rounded-full border-2 border-vermilion flex items-center justify-center rotate-12">
+                        <span class="font-display text-vermilion italic">Why?</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="reasons" class="py-32 relative z-10 bg-paper-dark">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="text-center mb-24">
+                <h2 class="font-serif text-4xl md:text-6xl font-black fade-up">直接依頼が生む、<br>3つの価値。</h2>
+            </div>
+
+            <!-- Reason 1 -->
+            <div class="grid md:grid-cols-12 gap-8 mb-32 items-center">
+                <div class="md:col-span-5 md:col-start-2 fade-up relative">
+                    <span class="absolute -top-20 -left-10 text-[8rem] font-display text-ink opacity-5 select-none">01</span>
+                    <h3 class="font-serif text-3xl font-bold mb-6">マージンゼロの<br>適正価格。</h3>
+                    <p class="font-sans text-ink-light leading-relaxed">
+                        営業マンの人件費や、下請けに流す際の中間手数料が一切かかりません。いただいた費用のすべてを、「質の高い材料」と「職人の丁寧な仕事」に還元します。結果的に、同じ予算でもワンランク上の仕上がりが可能になります。
+                    </p>
+                </div>
+                <div class="md:col-span-5 md:col-start-8 fade-up relative h-[300px]">
+                    <img src="https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=600&q=80" 
+                         class="w-full h-full object-cover img-mono" alt="計算・見積もり">
+                    <div class="absolute bottom-0 left-0 w-full h-1/2 bg-gradient-to-t from-paper-dark to-transparent"></div>
+                </div>
+            </div>
+
+            <!-- Reason 2 -->
+            <div class="grid md:grid-cols-12 gap-8 mb-32 items-center">
+                <div class="md:col-span-5 md:col-start-2 fade-up relative h-[300px] order-2 md:order-1">
+                    <img src="https://images.unsplash.com/photo-1519003722824-194d4455a60c?auto=format&fit=crop&w=600&q=80" 
+                         class="w-full h-full object-cover img-mono" alt="現場へ急行">
+                    <div class="absolute top-0 right-0 w-1/2 h-full bg-vermilion mix-blend-multiply opacity-20"></div>
+                </div>
+                <div class="md:col-span-5 md:col-start-8 fade-up relative order-1 md:order-2">
+                    <span class="absolute -top-20 -left-10 text-[8rem] font-display text-ink opacity-5 select-none">02</span>
+                    <h3 class="font-serif text-3xl font-bold mb-6">地元ならではの<br>圧倒的スピード。</h3>
+                    <p class="font-sans text-ink-light leading-relaxed">
+                        「雨漏りがする」「水が止まらない」。トラブルは待ってくれません。元請けを通す連絡リレーがないため、お電話一本で現場の職人が直接駆けつけます。施工エリアを絞っているからこそできる、地域密着のスピード対応です。
+                    </p>
+                </div>
+            </div>
+
+            <!-- Reason 3 -->
+            <div class="grid md:grid-cols-12 gap-8 items-center">
+                <div class="md:col-span-5 md:col-start-2 fade-up relative">
+                    <span class="absolute -top-20 -left-10 text-[8rem] font-display text-ink opacity-5 select-none">03</span>
+                    <h3 class="font-serif text-3xl font-bold mb-6">下請けで磨かれた<br>確かな技術力。</h3>
+                    <p class="font-sans text-ink-light leading-relaxed">
+                        厳しい基準を持つ大手ハウスメーカーの仕事を、長年無事故で納めてきました。見えない部分の補強、仕上げの美しさ、現場の清掃。プロの検査員に認められてきた技術を、今度はあなたのために直接発揮します。
+                    </p>
+                </div>
+                <div class="md:col-span-5 md:col-start-8 fade-up relative h-[300px]">
+                    <img src="https://images.unsplash.com/photo-1504307651254-35680f356dfd?auto=format&fit=crop&w=600&q=80" 
+                         class="w-full h-full object-cover img-mono" alt="職人の技術">
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="works" class="py-32 relative z-10 border-t border-ink/10">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="flex justify-between items-end mb-16 border-b-2 border-ink pb-6 fade-up">
+                <h2 class="font-serif text-4xl md:text-5xl font-black">施工実績</h2>
+                <span class="font-display text-vermilion italic text-xl">Selected Works</span>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-12">
+                <!-- Work 1 -->
+                <div class="fade-up group cursor-pointer">
+                    <div class="relative overflow-hidden mb-6 bg-ink">
+                        <img src="https://images.unsplash.com/photo-1552321554-5fefe8c9ef14?auto=format&fit=crop&w=800&q=80" 
+                             class="w-full h-[400px] object-cover img-mono group-hover:scale-105 group-hover:opacity-80 transition-all duration-700" alt="水回りリフォーム">
+                        <div class="absolute top-4 left-4 bg-paper px-3 py-1 text-xs font-bold font-sans">水回り改修</div>
+                    </div>
+                    <h3 class="font-serif text-2xl font-bold mb-3">T様邸 洗面所・浴室改修</h3>
+                    <p class="font-sans text-ink-light text-sm leading-relaxed">
+                        「冬場のお風呂が寒い」というご相談。現場調査で断熱材の不足を発見し、断熱補強と最新ユニットバスの導入をご提案。ご依頼から2週間で完工しました。
+                    </p>
+                </div>
+
+                <!-- Work 2 (Slightly offset) -->
+                <div class="fade-up group cursor-pointer md:mt-24">
+                    <div class="relative overflow-hidden mb-6 bg-ink">
+                        <img src="https://images.unsplash.com/photo-1512917774080-9991f1c4c750?auto=format&fit=crop&w=800&q=80" 
+                             class="w-full h-[400px] object-cover img-mono group-hover:scale-105 group-hover:opacity-80 transition-all duration-700" alt="外壁塗装">
+                        <div class="absolute top-4 left-4 bg-paper px-3 py-1 text-xs font-bold font-sans">外壁・屋根</div>
+                    </div>
+                    <h3 class="font-serif text-2xl font-bold mb-3">M様邸 外壁塗装・防水工事</h3>
+                    <p class="font-sans text-ink-light text-sm leading-relaxed">
+                        ひび割れが目立ってきた外壁の補修。自社で足場を組むことでコストを抑え、浮いた予算で通常より耐久年数の長い塗料を使用することができました。
+                    </p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="message" class="py-32 relative z-10 bg-ink text-paper overflow-hidden">
+        <!-- Decorative large Japanese text -->
+        <div class="absolute top-0 right-10 opacity-5 pointer-events-none vertical-text font-serif text-[10rem] font-black leading-none text-white whitespace-nowrap">
+            覚悟と責任。
+        </div>
+
+        <div class="max-w-5xl mx-auto px-6 relative z-10">
+            <div class="grid md:grid-cols-12 gap-12 items-center">
+                <div class="md:col-span-4 fade-up">
+                    <img src="https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=600&q=80" 
+                         class="w-full aspect-[3/4] object-cover img-mono border-4 border-paper/10" alt="代表">
+                    <div class="mt-6">
+                        <p class="font-sans text-sm text-paper/60 mb-1">代表取締役 / 棟梁</p>
+                        <p class="font-serif text-2xl font-bold">山田 太郎</p>
+                    </div>
+                </div>
+                
+                <div class="md:col-span-8 fade-up">
+                    <h2 class="font-serif text-3xl md:text-5xl font-black mb-10 leading-tight">
+                        「もっとこうすれば良くなるのに」<br>
+                        下請け時代に押し殺した、<br>プロとしての本音。
+                    </h2>
+                    <div class="font-sans text-paper/80 space-y-6 leading-loose text-sm md:text-base">
+                        <p>
+                            <span class="text-3xl font-serif text-vermilion float-left mr-2 leading-none mt-2">私</span>たちは長年、図面通りに正確な施工を行う下請けとして家を建ててきました。評価もされ、仕事が途切れることはありませんでした。
+                        </p>
+                        <p>
+                            しかし、現場で家を見ていると「この予算ならこっちの材料が良いのに」「ここを補強しないと数年後にガタが来る」と気づくことが多々あります。それでも、下請けの立場では元請けの指示通りにやるしかありません。お客様と直接話すことも許されませんでした。
+                        </p>
+                        <p>
+                            そのもどかしさが、直請けの工務店として独立する原動力になりました。
+                        </p>
+                        <p>
+                            今は違います。現場のプロとして、お客様の顔を見て、良いものは良い、ダメなものはダメとはっきり提案できます。家を直すのは、営業マンではなく私たち職人です。家のことで困ったら、どんな小さなことでも私たちに言ってください。絶対に後悔させない仕事をします。
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="flow" class="py-32 relative z-10 border-b border-ink/10">
+        <div class="max-w-5xl mx-auto px-6">
+            <h2 class="font-serif text-4xl font-black text-center mb-20 fade-up">ご相談からの流れ</h2>
+            
+            <div class="relative">
+                <!-- Vertical Line -->
+                <div class="absolute left-[28px] md:left-1/2 top-0 bottom-0 w-[1px] bg-ink/20 transform md:-translate-x-1/2"></div>
+                
+                <div class="space-y-16">
+                    <!-- Step 1 -->
+                    <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between fade-up">
+                        <div class="hidden md:block w-5/12 text-right pr-12 font-serif text-2xl font-bold">お問い合わせ</div>
+                        <div class="w-14 h-14 bg-paper border-2 border-ink rounded-full flex items-center justify-center font-display text-xl z-10 relative mb-4 md:mb-0">1</div>
+                        <div class="w-full md:w-5/12 pl-12 md:pl-12">
+                            <h3 class="font-serif text-xl font-bold mb-2 md:hidden">お問い合わせ</h3>
+                            <p class="font-sans text-ink-light text-sm">お電話、またはLINEでお気軽にご相談ください。現在の状況を簡単にお伺いします。</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 2 -->
+                    <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between fade-up">
+                        <div class="w-full md:w-5/12 pl-12 md:pr-12 md:pl-0 md:text-right order-3 md:order-1">
+                            <h3 class="font-serif text-xl font-bold mb-2 md:hidden">現地調査・お見積り</h3>
+                            <p class="font-sans text-ink-light text-sm">職人が直接伺い、原因を調査します。その場で明確でごまかしのないお見積りをご提示します。</p>
+                        </div>
+                        <div class="w-14 h-14 bg-paper border-2 border-ink rounded-full flex items-center justify-center font-display text-xl z-10 relative mb-4 md:mb-0 order-1 md:order-2">2</div>
+                        <div class="hidden md:block w-5/12 pl-12 font-serif text-2xl font-bold order-2 md:order-3">現地調査・お見積り</div>
+                    </div>
+
+                    <!-- Step 3 -->
+                    <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between fade-up">
+                        <div class="hidden md:block w-5/12 text-right pr-12 font-serif text-2xl font-bold text-vermilion">自社施工</div>
+                        <div class="w-14 h-14 bg-vermilion text-white rounded-full flex items-center justify-center font-display text-xl z-10 relative mb-4 md:mb-0 shadow-lg shadow-vermilion/30">3</div>
+                        <div class="w-full md:w-5/12 pl-12 md:pl-12">
+                            <h3 class="font-serif text-xl font-bold mb-2 md:hidden text-vermilion">自社施工</h3>
+                            <p class="font-sans text-ink-light text-sm">ご納得いただけたら施工開始。下請けに丸投げせず、私たちの手で責任を持って行います。</p>
+                        </div>
+                    </div>
+
+                    <!-- Step 4 -->
+                    <div class="relative flex flex-col md:flex-row items-start md:items-center justify-between fade-up">
+                        <div class="w-full md:w-5/12 pl-12 md:pr-12 md:pl-0 md:text-right order-3 md:order-1">
+                            <h3 class="font-serif text-xl font-bold mb-2 md:hidden">完了・アフター</h3>
+                            <p class="font-sans text-ink-light text-sm">お客様と一緒に仕上がりを確認します。施工後も地元の職人として、末長くお付き合いさせていただきます。</p>
+                        </div>
+                        <div class="w-14 h-14 bg-paper border-2 border-ink rounded-full flex items-center justify-center font-display text-xl z-10 relative mb-4 md:mb-0 order-1 md:order-2">4</div>
+                        <div class="hidden md:block w-5/12 pl-12 font-serif text-2xl font-bold order-2 md:order-3">完了・アフター</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section id="contact" class="py-32 relative z-10 bg-paper-dark">
+        <div class="max-w-4xl mx-auto px-6 text-center">
+            <span class="font-display text-vermilion italic text-xl mb-4 block fade-up">Contact Us</span>
+            <h2 class="font-serif text-4xl md:text-5xl font-black mb-6 fade-up">直せるかどうか、<br>まずは見せてください。</h2>
+            <p class="font-sans text-ink-light mb-16 fade-up">
+                お見積り、ご相談は無料です。無理な営業は絶対にしません。<br>
+                地元の職人を、どうぞ便利に使ってください。
+            </p>
+
+            <div class="grid md:grid-cols-2 gap-8">
+                <!-- Phone -->
+                <div class="bg-paper p-10 border border-ink/10 fade-up hover:border-ink transition-colors duration-300">
+                    <p class="font-sans text-sm font-bold text-ink-light mb-4">お急ぎの方・直接話したい方</p>
+                    <a href="tel:0120-XXX-XXX" class="block font-sans text-4xl font-black text-ink hover:text-vermilion transition-colors mb-4">
+                        0120-XXX-XXX
+                    </a>
+                    <p class="font-sans text-xs text-ink-light">営業時間：8:00 - 18:00（日曜定休）</p>
+                </div>
+
+                <!-- LINE -->
+                <div class="bg-paper p-10 border border-ink/10 fade-up hover:border-[#06C755] transition-colors duration-300" style="transition-delay: 0.1s;">
+                    <p class="font-sans text-sm font-bold text-ink-light mb-4">写真を送って簡単見積り</p>
+                    <a href="#" class="inline-flex items-center justify-center bg-[#06C755] text-white font-bold px-8 py-4 w-full hover:bg-[#05b34c] transition-colors mb-4">
+                        <!-- Simple LINE Icon SVG -->
+                        <svg class="w-5 h-5 mr-2" viewBox="0 0 24 24" fill="currentColor"><path d="M24 10.304c0-5.369-5.383-9.738-12-9.738-6.616 0-12 4.369-12 9.738 0 4.814 4.269 8.846 10.036 9.608.391.084.922.258 1.057.592.122.303.079.778.039 1.085l-.171 1.027c-.053.303-.242 1.186 1.039.647 1.281-.54 6.911-4.069 9.428-6.967 1.739-1.907 2.572-3.843 2.572-5.992z"/></svg>
+                        LINEで友達追加する
+                    </a>
+                    <p class="font-sans text-xs text-ink-light">スマホで壊れた箇所を撮って送るだけ。<br>概算のお見積りをお返しします。</p>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer class="py-12 bg-ink text-paper/50 text-sm font-sans relative z-10">
+        <div class="max-w-7xl mx-auto px-6">
+            <div class="grid md:grid-cols-2 gap-8 mb-12">
+                <div>
+                    <div class="text-xl font-display font-bold tracking-widest text-paper mb-6">Koumuten.</div>
+                    <p class="mb-1">〒XXX-XXXX</p>
+                    <p class="mb-1">大阪府〇〇市〇〇町1-2-3</p>
+                    <p>建設業許可：大阪府知事 許可（般-XX）第XXXXX号</p>
+                </div>
+                <div class="md:text-right">
+                    <ul class="space-y-3">
+                        <li><a href="#" class="hover:text-paper transition-colors">会社概要</a></li>
+                        <li><a href="#" class="hover:text-paper transition-colors">プライバシーポリシー</a></li>
+                    </ul>
+                </div>
+            </div>
+            <div class="text-center pt-8 border-t border-paper/10">
+                <p>&copy; 2026 〇〇工務店 All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        // 1. Intersection Observer for Scroll Animations
+        document.addEventListener('DOMContentLoaded', () => {
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px 0px -10% 0px',
+                threshold: 0
+            };
+
+            const observer = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        entry.target.classList.add('is-visible');
+                        // コラージュ画像の場合のみ、監視を継続（ホバーアクションのため）
+                        if(!entry.target.classList.contains('collage-img')) {
+                            observer.unobserve(entry.target);
+                        }
+                    }
+                });
+            }, observerOptions);
+
+            const animatedElements = document.querySelectorAll('.fade-up, .reveal-overflow');
+            animatedElements.forEach(el => observer.observe(el));
+        });
+
+        // 2. Three.js Implementation (Ambient Dust/Particles for Craftsmanship feel)
+        const initThreeJS = () => {
+            const container = document.getElementById('webgl-container');
+            if (!container) return;
+            
+            const scene = new THREE.Scene();
+            // 背景色に合わせてフォグを設定し、奥を馴染ませる
+            scene.fog = new THREE.FogExp2(0xF4F2EC, 0.02);
+
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.z = 20;
+
+            const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            // Create floating dust particles (木屑や埃のイメージ)
+            const particleCount = 400;
+            const particleGeo = new THREE.BufferGeometry();
+            const posArray = new Float32Array(particleCount * 3);
+            
+            for(let i = 0; i < particleCount * 3; i++) {
+                // 広範囲に散布
+                posArray[i] = (Math.random() - 0.5) * 60;
+            }
+            
+            particleGeo.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+            
+            // 温かみのある色（微かなテラコッタ/ゴールド系）
+            const particleMaterial = new THREE.PointsMaterial({
+                size: 0.15,
+                color: 0xD8382B, 
+                transparent: true,
+                opacity: 0.4,
+                blending: THREE.MultiplyBlending // コラージュに合わせて乗算モード
+            });
+            
+            const particlesMesh = new THREE.Points(particleGeo, particleMaterial);
+            scene.add(particlesMesh);
+
+            // Mouse interaction for subtle parallax
+            let mouseX = 0;
+            let mouseY = 0;
+            const windowHalfX = window.innerWidth / 2;
+            const windowHalfY = window.innerHeight / 2;
+
+            document.addEventListener('mousemove', (event) => {
+                mouseX = (event.clientX - windowHalfX) * 0.05;
+                mouseY = (event.clientY - windowHalfY) * 0.05;
+            });
+
+            // Animation Loop
+            const clock = new THREE.Clock();
+
+            const animate = () => {
+                requestAnimationFrame(animate);
+                const elapsedTime = clock.getElapsedTime();
+
+                // ゆっくりとした漂い
+                particlesMesh.rotation.y = elapsedTime * 0.02;
+                particlesMesh.rotation.x = elapsedTime * 0.01;
+                
+                // マウス位置に応じた微細なカメラ移動（パララックス）
+                camera.position.x += (mouseX - camera.position.x) * 0.05;
+                camera.position.y += (-mouseY - camera.position.y) * 0.05;
+                camera.lookAt(scene.position);
+
+                renderer.render(scene, camera);
+            };
+
+            animate();
+
+            // Resize handler
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        };
+
+        window.onload = initThreeJS;
+
+        // Smooth scroll for anchor links
+        document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+            anchor.addEventListener('click', function (e) {
+                e.preventDefault();
+                const target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    target.scrollIntoView({
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
